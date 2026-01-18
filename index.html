@@ -1,0 +1,539 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BitShadow - Suite de Segurança</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- CryptoJS -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/crypto-js/4.1.1/crypto-js.min.js"></script>
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;800&display=swap" rel="stylesheet">
+    
+    <style>
+        body { font-family: 'Outfit', sans-serif; }
+        
+        /* Efeito PRO apenas para Desktop */
+        .pro-badge {
+            background: linear-gradient(135deg, #FFD700 0%, #B8860B 100%);
+            color: #000;
+            font-weight: 800;
+            padding: 2px 8px;
+            border-radius: 4px;
+            box-shadow: 0 0 15px rgba(255, 215, 0, 0.5);
+            animation: pulse-gold 2s infinite;
+        }
+
+        @keyframes pulse-gold {
+            0% { box-shadow: 0 0 0 0 rgba(255, 215, 0, 0.4); }
+            70% { box-shadow: 0 0 0 10px rgba(255, 215, 0, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(255, 215, 0, 0); }
+        }
+
+        .glass-panel {
+            background: rgba(255, 255, 255, 0.03);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        /* Classe para desativar elementos na Web */
+        .lite-blur {
+            filter: blur(8px) grayscale(100%);
+            pointer-events: none;
+            transition: all 0.3s ease;
+        }
+
+        .lite-lock-overlay {
+            position: absolute;
+            inset: 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            background: rgba(0,0,0,0.4);
+            z-index: 20;
+            opacity: 0;
+            transition: opacity 0.3s;
+        }
+        
+        /* Mostrar overlay se o pai tiver a classe lite-mode */
+        .lite-container .lite-lock-overlay {
+            opacity: 1;
+        }
+
+        .locked-feature {
+            opacity: 0.5;
+            pointer-events: none;
+            filter: grayscale(100%);
+            position: relative;
+        }
+
+        .locked-overlay {
+            position: absolute;
+            inset: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: rgba(0,0,0,0.7);
+            border-radius: 8px;
+            z-index: 10;
+            cursor: not-allowed;
+        }
+    </style>
+</head>
+<body class="bg-[#0B0F19] text-white overflow-x-hidden min-h-screen flex flex-col">
+
+    <!-- Navbar -->
+    <nav class="fixed w-full z-50 bg-[#0B0F19]/90 backdrop-blur-md border-b border-white/10">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex items-center justify-between h-20">
+                <div class="flex items-center gap-2">
+                    <div class="bg-gradient-to-br from-purple-600 to-blue-600 p-2 rounded-lg">
+                        <i data-lucide="shield" class="h-6 w-6 text-white"></i>
+                    </div>
+                    <span class="font-bold text-xl tracking-tight">BitShadow <span id="versionLabel" class="text-gray-500 text-sm align-top ml-1">Web Lite</span></span>
+                </div>
+
+                <!-- Botão Download (Só aparece se estiver na Web) -->
+                <div id="downloadCta" class="hidden">
+                    <a href="https://drive.google.com/file/d/1hUyPubQoHb1V_wfQyGyXGP-tYQh65-2V/view?usp=drive_link" target="_blank" class="flex items-center gap-2 bg-purple-600 hover:bg-purple-500 px-4 py-2 rounded-lg font-bold transition-all shadow-lg shadow-purple-900/20">
+                        <i data-lucide="download" class="w-4 h-4"></i>
+                        <span>Obter Versão PRO</span>
+                    </a>
+                </div>
+
+                <!-- Indicador Offline (Só aparece no Desktop) -->
+                <div id="offlineIndicator" class="hidden flex items-center gap-2 text-green-400 bg-green-900/20 px-3 py-1 rounded-full border border-green-500/30 text-xs font-mono">
+                    <div class="w-2 h-2 bg-green-500 rounded-full animate-pulse"></div>
+                    SECURE ENVIRONMENT
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <div class="flex-grow pt-24 pb-12 px-4">
+        <div class="max-w-6xl mx-auto">
+            
+            <!-- App Container -->
+            <div class="glass-panel rounded-3xl overflow-hidden shadow-2xl border border-white/10 relative">
+                
+                <!-- Header da App -->
+                <div class="bg-black/20 p-6 border-b border-white/10 flex justify-between items-center">
+                    <div>
+                        <h2 class="text-2xl font-bold flex items-center gap-3">
+                            <i data-lucide="cpu" class="text-blue-400"></i>
+                            Motor Esteganográfico
+                        </h2>
+                        <p class="text-gray-400 text-sm mt-1" id="engineStatus">Modo Web (Limitado)</p>
+                    </div>
+                    
+                    <div class="flex bg-black/40 p-1 rounded-lg border border-white/10">
+                        <button onclick="setMode('encode')" id="btn-encode" class="px-6 py-2 rounded-md text-sm font-semibold bg-blue-600 text-white shadow-lg transition-all">Codificar</button>
+                        <!-- Botão Decode (Pode ser bloqueado via JS) -->
+                        <div class="relative">
+                            <button onclick="setMode('decode')" id="btn-decode" class="px-6 py-2 rounded-md text-sm font-semibold text-gray-400 hover:text-white transition-all">Descodificar</button>
+                            <div id="decodeLock" class="hidden absolute -top-2 -right-2 bg-red-600 text-[10px] px-2 py-0.5 rounded-full font-bold shadow-lg">PRO</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 lg:grid-cols-12 gap-0">
+                    
+                    <!-- Left Panel -->
+                    <div class="lg:col-span-4 bg-black/10 p-8 border-r border-white/10 space-y-6">
+                        
+                        <!-- Upload -->
+                        <div class="space-y-2">
+                            <label class="text-xs font-bold text-gray-500 uppercase">1. Imagem de Origem</label>
+                            <div class="relative group cursor-pointer">
+                                <input type="file" id="fileInput" accept="image/*" class="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-10" onchange="handleImage(event)">
+                                <div class="bg-white/5 border-2 border-dashed border-white/20 rounded-xl p-8 text-center group-hover:border-blue-500/50 transition-all">
+                                    <i data-lucide="image-plus" class="w-8 h-8 mx-auto text-gray-400 mb-2"></i>
+                                    <p class="text-sm text-gray-300" id="fileName">Arrastar ou Clicar</p>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Security -->
+                        <div class="space-y-2">
+                            <label class="text-xs font-bold text-gray-500 uppercase">2. Chave AES-256</label>
+                            <input type="password" id="passInput" placeholder="Password de encriptação..." class="w-full bg-black/20 border border-white/10 rounded-lg p-3 text-white focus:border-blue-500 outline-none">
+                        </div>
+
+                        <!-- Settings (PRO FEATURE) -->
+                        <div id="settingsPanel" class="space-y-4 pt-4 border-t border-white/10 relative">
+                            <label class="text-xs font-bold text-gray-500 uppercase flex justify-between">
+                                3. Densidade de Bits
+                                <span id="bitsVal" class="text-white">1 Bit</span>
+                            </label>
+                            
+                            <div id="sliderContainer">
+                                <input type="range" id="bitsInput" min="1" max="4" value="1" class="w-full h-2 bg-gray-700 rounded-lg appearance-none cursor-pointer accent-blue-500" oninput="updateBits(this.value)">
+                                <div class="flex justify-between text-[10px] text-gray-500 mt-1">
+                                    <span>Stealth (1)</span>
+                                    <span>Max Cap (4)</span>
+                                </div>
+                            </div>
+
+                            <!-- Overlay de Bloqueio (Só aparece na Web) -->
+                            <div id="lockOverlay" class="hidden absolute inset-0 bg-black/60 backdrop-blur-[2px] z-20 flex flex-col items-center justify-center rounded-lg border border-white/10">
+                                <i data-lucide="lock" class="w-5 h-5 text-gray-400 mb-1"></i>
+                                <span class="text-xs font-bold text-white">Funcionalidade PRO</span>
+                                <span class="text-[10px] text-gray-400">Instale a App para desbloquear</span>
+                            </div>
+                        </div>
+
+                        <button onclick="process()" id="actionBtn" disabled class="w-full py-4 rounded-xl font-bold bg-blue-600 hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed transition-all text-white shadow-lg mt-4">
+                            Processar Imagem
+                        </button>
+
+                        <div id="statusMsg" class="hidden text-center text-sm p-2 rounded bg-white/5 border border-white/10"></div>
+                    </div>
+
+                    <!-- Right Panel -->
+                    <div class="lg:col-span-8 p-8 bg-[#0B0F19]/50 flex flex-col">
+                        <!-- Text Area -->
+                        <div id="encodeArea" class="flex-grow flex flex-col space-y-2">
+                            <label class="text-xs font-bold text-gray-500 uppercase flex justify-between">
+                                Mensagem Secreta
+                                <span id="capacityLabel" class="text-gray-600">0 carateres</span>
+                            </label>
+                            <!-- Adicionado evento oninput para contar caracteres -->
+                            <textarea id="msgInput" oninput="updateCount(this)" class="w-full h-40 bg-black/20 border border-white/10 rounded-xl p-4 text-white font-mono resize-none focus:border-blue-500 outline-none" placeholder="Escreva aqui os dados confidenciais..."></textarea>
+                        </div>
+
+                        <!-- Result Area (Hidden by default) -->
+                        <div id="decodeArea" class="hidden flex-grow space-y-2 relative">
+                            <label class="text-xs font-bold text-green-500 uppercase">Resultado Desencriptado</label>
+                            <div id="decodeResult" class="w-full h-40 bg-green-900/10 border border-green-500/20 rounded-xl p-4 text-green-400 font-mono overflow-auto"></div>
+                            
+                            <!-- Overlay Bloqueio Decode Web -->
+                            <div id="decodeLockOverlay" class="hidden absolute inset-0 top-6 bg-black/80 backdrop-blur-sm z-20 flex flex-col items-center justify-center rounded-xl border border-white/10">
+                                <i data-lucide="shield-alert" class="w-8 h-8 text-red-500 mb-2"></i>
+                                <span class="text-sm font-bold text-white uppercase">Recurso Bloqueado</span>
+                                <span class="text-xs text-gray-400 mb-4 max-w-xs text-center px-4">A descodificação requer poder de processamento nativo. Baixe a App.</span>
+                                <a href="COLA_O_TEU_LINK_DO_GOOGLE_DRIVE_AQUI" target="_blank" class="bg-white text-black px-4 py-2 rounded font-bold text-xs hover:bg-gray-200">Baixar App</a>
+                            </div>
+                        </div>
+
+                        <!-- Previews -->
+                        <div class="mt-8 grid grid-cols-2 gap-4 h-64">
+                            <!-- Container Original -->
+                            <div id="containerOriginal" class="bg-black/30 rounded-xl border border-white/5 flex items-center justify-center overflow-hidden relative">
+                                <p class="absolute text-xs text-gray-600 font-bold uppercase top-2 left-2 z-10">Original</p>
+                                <img id="previewOriginal" class="max-w-full max-h-full object-contain hidden transition-all duration-300">
+                                
+                                <!-- Overlay Lite Blur -->
+                                <div class="lite-lock-overlay">
+                                    <i data-lucide="eye-off" class="w-6 h-6 text-gray-400 mb-1"></i>
+                                    <span class="text-[10px] text-gray-300 uppercase font-bold">Visualização Limitada</span>
+                                </div>
+                            </div>
+
+                            <!-- Container Final -->
+                            <div id="containerResult" class="bg-black/30 rounded-xl border border-blue-500/10 flex items-center justify-center overflow-hidden relative group">
+                                <p class="absolute text-xs text-blue-500 font-bold uppercase top-2 left-2 z-10">Final</p>
+                                <img id="previewResult" class="max-w-full max-h-full object-contain hidden transition-all duration-300">
+                                
+                                <!-- Overlay Lite Blur -->
+                                <div class="lite-lock-overlay">
+                                    <i data-lucide="eye-off" class="w-6 h-6 text-gray-400 mb-1"></i>
+                                    <span class="text-[10px] text-gray-300 uppercase font-bold">Visualização Limitada</span>
+                                </div>
+
+                                <a id="dlBtn" class="hidden absolute inset-0 bg-black/60 flex items-center justify-center text-white font-bold gap-2 hover:bg-black/70 transition-all z-30" download="segredo.png">
+                                    <i data-lucide="download"></i> Salvar
+                                </a>
+                            </div>
+                        </div>
+                    </div>
+
+                </div>
+            </div>
+            
+            <!-- Footer Promocional (Só Web) -->
+            <div id="webFooter" class="mt-8 text-center hidden">
+                <p class="text-gray-500 text-sm">Estás a usar a versão Lite (100 chars, Sem Descodificação). <a href="COLA_O_TEU_LINK_DO_GOOGLE_DRIVE_AQUI" target="_blank" class="text-blue-400 hover:text-blue-300 underline">Baixa a App Desktop</a> para desbloquear tudo.</p>
+            </div>
+
+        </div>
+    </div>
+
+    <canvas id="canvas" class="hidden"></canvas>
+
+    <script>
+        lucide.createIcons();
+
+        // --- CONSTANTES ---
+        const LITE_LIMIT = 100; // Limite Reduzido
+
+        // --- DETEÇÃO INTELIGENTE DE AMBIENTE ---
+        const isElectron = window.process && window.process.type;
+        
+        // Elementos UI
+        const settingsLock = document.getElementById('lockOverlay');
+        const bitsInput = document.getElementById('bitsInput');
+        const versionLabel = document.getElementById('versionLabel');
+        const downloadCta = document.getElementById('downloadCta');
+        const offlineIndicator = document.getElementById('offlineIndicator');
+        const webFooter = document.getElementById('webFooter');
+        const engineStatus = document.getElementById('engineStatus');
+        const msgInput = document.getElementById('msgInput');
+        const capacityLabel = document.getElementById('capacityLabel');
+        const decodeLock = document.getElementById('decodeLock');
+        const decodeLockOverlay = document.getElementById('decodeLockOverlay');
+        const btnDecode = document.getElementById('btn-decode');
+        
+        // Containers de Imagem para aplicar classe de blur
+        const containerOriginal = document.getElementById('containerOriginal');
+        const containerResult = document.getElementById('containerResult');
+
+        if (isElectron) {
+            // MODO DESKTOP (PRO)
+            console.log("Modo Desktop Detetado");
+            versionLabel.innerHTML = "<span class='pro-badge'>PRO</span>";
+            versionLabel.classList.remove('text-gray-500', 'text-sm');
+            
+            offlineIndicator.classList.remove('hidden');
+            settingsLock.classList.add('hidden'); // Desbloqueia Slider
+            
+            engineStatus.innerText = "Modo Nativo (GPU Acelerado)";
+            engineStatus.classList.add('text-green-400');
+            
+            // Permitir até 4 bits e sem limite de texto
+            bitsInput.max = 4;
+            bitsInput.disabled = false;
+            msgInput.removeAttribute('maxLength');
+
+        } else {
+            // MODO WEB (LITE - LIMITADO)
+            console.log("Modo Web Detetado");
+            downloadCta.classList.remove('hidden');
+            webFooter.classList.remove('hidden');
+            
+            // 1. Bloquear Slider de Bits
+            settingsLock.classList.remove('hidden'); 
+            bitsInput.value = 1;
+            bitsInput.disabled = true; 
+            document.getElementById('bitsVal').innerText = "1 Bit (Lite)";
+            
+            // 2. Limitar Texto
+            msgInput.maxLength = LITE_LIMIT;
+            msgInput.placeholder = `Versão Lite limitada a ${LITE_LIMIT} caracteres.\nBaixe a App para uso ilimitado...`;
+            capacityLabel.innerText = `0 / ${LITE_LIMIT}`;
+
+            // 3. Bloquear Descodificação
+            decodeLock.classList.remove('hidden');
+            // Nota: Não desativamos o botão para o user poder clicar e ver o aviso de bloqueio
+            
+            // 4. Aplicar Blur/Lock nas Imagens
+            containerOriginal.classList.add('lite-container');
+            containerResult.classList.add('lite-container');
+            document.getElementById('previewOriginal').classList.add('lite-blur');
+            document.getElementById('previewResult').classList.add('lite-blur');
+        }
+
+        // --- FUNÇÃO DE CONTAGEM ---
+        function updateCount(el) {
+            if (isElectron) {
+                // Na app, mostra apenas a contagem atual
+                capacityLabel.innerText = `${el.value.length} carateres`;
+            } else {
+                // Na web, mostra contagem / limite fixo
+                capacityLabel.innerText = `${el.value.length} / ${LITE_LIMIT}`;
+                if (el.value.length >= LITE_LIMIT) {
+                    capacityLabel.classList.add('text-red-500');
+                } else {
+                    capacityLabel.classList.remove('text-red-500');
+                }
+            }
+        }
+
+        // --- LÓGICA CORE ---
+        let mode = 'encode';
+        let img = new Image();
+
+        function setMode(m) {
+            // Lógica de Bloqueio de Decode na Web
+            if (!isElectron && m === 'decode') {
+                // Mostra o ecrã mas com overlay de bloqueio
+                document.getElementById('decodeLockOverlay').classList.remove('hidden');
+            } else {
+                document.getElementById('decodeLockOverlay').classList.add('hidden');
+            }
+
+            mode = m;
+            document.getElementById('encodeArea').classList.toggle('hidden', m !== 'encode');
+            document.getElementById('decodeArea').classList.toggle('hidden', m === 'encode');
+            
+            document.getElementById('btn-encode').className = m === 'encode' ? 'px-6 py-2 rounded-md text-sm font-semibold bg-blue-600 text-white shadow-lg transition-all' : 'px-6 py-2 rounded-md text-sm font-semibold text-gray-400 hover:text-white transition-all';
+            
+            // Botão decode style
+            let decodeBtnClass = m === 'decode' ? 'px-6 py-2 rounded-md text-sm font-semibold bg-blue-600 text-white shadow-lg transition-all' : 'px-6 py-2 rounded-md text-sm font-semibold text-gray-400 hover:text-white transition-all';
+            document.getElementById('btn-decode').className = decodeBtnClass;
+            
+            document.getElementById('actionBtn').innerText = m === 'encode' ? "Processar Imagem" : "Descodificar";
+            
+            if(!isElectron && m === 'decode') {
+                 document.getElementById('settingsPanel').classList.add('opacity-50', 'pointer-events-none');
+                 document.getElementById('actionBtn').disabled = true; // Desativa botão processar no decode web
+            } else {
+                 document.getElementById('settingsPanel').classList.remove('opacity-50', 'pointer-events-none');
+                 if(img.src) document.getElementById('actionBtn').disabled = false;
+            }
+        }
+
+        function updateBits(val) {
+            document.getElementById('bitsVal').innerText = val + " Bit" + (val > 1 ? "s" : "");
+        }
+
+        function handleImage(e) {
+            const file = e.target.files[0];
+            if(file) {
+                document.getElementById('fileName').innerText = file.name;
+                const reader = new FileReader();
+                reader.onload = (event) => {
+                    img.onload = () => {
+                        document.getElementById('previewOriginal').src = img.src;
+                        document.getElementById('previewOriginal').classList.remove('hidden');
+                        
+                        // Na Web, o botão só ativa se não estiver no modo Decode (que está bloqueado)
+                        if (isElectron || mode === 'encode') {
+                            document.getElementById('actionBtn').disabled = false;
+                        }
+                        
+                        // Atualizar info de capacidade
+                        if (isElectron) {
+                            const pixels = img.width * img.height;
+                            const bits = parseInt(bitsInput.value);
+                            const maxChars = Math.floor(((pixels * 3 * bits) / 8) / 1024);
+                            capacityLabel.innerText = `Max Físico: ~${maxChars} KB`;
+                        } else {
+                            updateCount(msgInput);
+                        }
+                    }
+                    img.src = event.target.result;
+                };
+                reader.readAsDataURL(file);
+            }
+        }
+
+        // --- ALGORITMOS (AES + LSB) ---
+        function textToBin(text) {
+            return text.split('').map(char => char.charCodeAt(0).toString(2).padStart(8, '0')).join('');
+        }
+        function binToText(bin) {
+            let text = '';
+            for (let i = 0; i < bin.length; i += 8) text += String.fromCharCode(parseInt(bin.substr(i, 8), 2));
+            return text;
+        }
+
+        function process() {
+            // Se estiver na Web e tentar descodificar (hack protection), para.
+            if (!isElectron && mode === 'decode') return alert("Descodificação disponível apenas na App Desktop.");
+
+            const canvas = document.getElementById('canvas');
+            const ctx = canvas.getContext('2d');
+            canvas.width = img.width; canvas.height = img.height;
+            ctx.drawImage(img, 0, 0);
+            const imgData = ctx.getImageData(0,0, canvas.width, canvas.height);
+            const data = imgData.data;
+            const password = document.getElementById('passInput').value;
+            const status = document.getElementById('statusMsg');
+
+            const bits = isElectron ? parseInt(bitsInput.value) : 1;
+
+            if (mode === 'encode') {
+                const msg = document.getElementById('msgInput').value;
+                if(!msg || !password) return alert("Preencha mensagem e password!");
+
+                const encrypted = CryptoJS.AES.encrypt(msg, password).toString();
+                const binMsg = textToBin(encrypted);
+                const len = binMsg.length;
+                const binLen = len.toString(2).padStart(32, '0');
+                const fullBin = binLen + binMsg;
+
+                let idx = 0;
+                for(let i=0; i<data.length; i++) {
+                    if((i+1)%4 === 0) continue;
+                    
+                    if(idx < fullBin.length) {
+                        const mask = ~((1 << bits) - 1);
+                        data[i] = (data[i] & mask);
+                        
+                        let chunk = 0;
+                        for(let b=0; b<bits && idx < fullBin.length; b++) {
+                            chunk |= (parseInt(fullBin[idx]) << b);
+                            idx++;
+                        }
+                        data[i] |= chunk;
+                    } else break;
+                }
+
+                ctx.putImageData(imgData, 0, 0);
+                const res = canvas.toDataURL('image/png');
+                const pRes = document.getElementById('previewResult');
+                pRes.src = res; pRes.classList.remove('hidden');
+                
+                const dl = document.getElementById('dlBtn');
+                dl.href = res; dl.classList.remove('hidden');
+                
+                status.innerText = "✅ Codificado com Sucesso (AES-256)";
+                status.className = "text-center text-sm p-2 rounded bg-green-900/20 text-green-400 border border-green-500/30";
+                status.classList.remove('hidden');
+
+            } else {
+                // DECODE - Só corre se for Electron
+                if(!password) return alert("Precisa da password!");
+                
+                let binLen = '';
+                let binMsg = '';
+                let len = 0;
+                let readingHeader = true;
+
+                for(let i=0; i<data.length; i++) {
+                    if((i+1)%4 === 0) continue;
+
+                    for(let b=0; b<bits; b++) {
+                        const bit = (data[i] >> b) & 1;
+                        if(readingHeader) {
+                            binLen += bit;
+                            if(binLen.length === 32) {
+                                len = parseInt(binLen, 2);
+                                readingHeader = false;
+                                if(len <= 0 || len > data.length * 8) {
+                                    alert("Falha na leitura ou imagem vazia."); return;
+                                }
+                            }
+                        } else {
+                            if(binMsg.length < len) binMsg += bit;
+                        }
+                    }
+                    if(!readingHeader && binMsg.length >= len) break;
+                }
+
+                try {
+                    const encrypted = binToText(binMsg);
+                    const decrypted = CryptoJS.AES.decrypt(encrypted, password).toString(CryptoJS.enc.Utf8);
+                    
+                    if(decrypted) {
+                        document.getElementById('decodeResult').innerText = decrypted;
+                        status.innerText = "🔓 Desencriptado com Sucesso!";
+                        status.className = "text-center text-sm p-2 rounded bg-green-900/20 text-green-400 border border-green-500/30";
+                    } else {
+                        throw new Error();
+                    }
+                } catch(e) {
+                    document.getElementById('decodeResult').innerText = "Erro: Password incorreta ou dados corrompidos.";
+                    status.innerText = "❌ Falha na desencriptação";
+                    status.className = "text-center text-sm p-2 rounded bg-red-900/20 text-red-400 border border-red-500/30";
+                }
+                status.classList.remove('hidden');
+            }
+        }
+    </script>
+</body>
+</html>
